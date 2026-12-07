@@ -101,10 +101,13 @@ test("deadline reconciliation locks finished days, resets missed streaks, and is
   assert.equal(record.locked, true);
   assert.throws(() => core.awardTask(state, record.date, record.tasks[0].id), /locked/);
   assert.equal(core.reconcile(state, afterDeadline).newlyLocked.length, 0);
-  const followingDay = at(22, 0, 8);
+  const followingDay = at(22, 0, 10);
   core.reconcile(state, followingDay);
   assert.equal(state.currentStreak, 0);
   assert.equal(state.bestStreak, 1);
+  assert.equal(state.days["2026-12-08"].locked, true);
+  assert.equal(state.days["2026-12-09"].locked, true);
+  assert.equal(state.days["2026-12-10"].locked, true);
 });
 
 test("rank unlocks require both thresholds and stay unlocked after a streak reset", () => {
@@ -135,4 +138,17 @@ test("legacy version-one data migrates without losing lifetime XP or completed-d
   assert.equal(migrated.days["2026-12-06"].locked, true);
   assert.equal(migrated.settings.reminderEnabled, true);
   assert.equal(migrated.settings.reminderTime, "21:15");
+});
+
+test("legacy sparse history does not count a streak through an unrecorded day", () => {
+  const migrated = core.migrateLegacy({
+    activities: [{ id: "read", name: "Read" }],
+    days: {
+      "2026-12-03": { completedIds: ["read"], awardedIds: ["read"], complete: true },
+      "2026-12-05": { completedIds: ["read"], awardedIds: ["read"], complete: true }
+    },
+    xp: 20
+  }, at(12, 0, 7));
+  assert.equal(migrated.currentStreak, 0);
+  assert.equal(migrated.bestStreak, 1);
 });

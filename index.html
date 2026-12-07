@@ -8,7 +8,7 @@
     <title>StreakUp — own your day</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=3">
   </head>
   <body>
     <header class="topbar">
@@ -37,9 +37,9 @@
 
         <section class="checklist-panel" aria-labelledby="checklist-title">
           <div class="checklist-heading"><div><p class="eyebrow" id="routine-date">TODAY’S CHECKLIST</p><h2 id="checklist-title">Show up for you.</h2><p id="deadline-copy" class="deadline-copy">Checklist locks at <strong>9:30 PM IST</strong></p></div><button class="button button-primary add-button" id="add-activity" type="button"><span>＋</span> Add activity</button></div>
-          <div class="day-progress"><div class="progress-label"><span id="progress-copy">Start with one small win.</span><b id="progress-count">0 / 0</b></div><div class="progress-track"><span id="day-progress-fill"></span></div></div>
+          <div class="day-progress"><div class="progress-label"><span id="progress-copy">Start with one small win.</span><b id="progress-count">0 / 0</b></div><div class="progress-track" id="day-progressbar" role="progressbar" aria-label="Today's activity completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="day-progress-fill"></span></div></div>
           <div class="activity-list" id="activity-list"></div>
-          <div class="empty-state" id="empty-state"><span>✦</span><h3>Start with one promise to yourself.</h3><p>Your activities repeat each day until you pause or delete them.</p><button class="button button-primary" type="button" data-open-activity>Add your first activity</button></div>
+          <div class="empty-state" id="empty-state"><span>✦</span><h3 id="empty-title">Start with one promise to yourself.</h3><p id="empty-copy">Your activities repeat each day until you pause or delete them.</p><button class="button button-primary" type="button" data-open-activity>Add your first activity</button></div>
           <div class="locked-note" id="locked-note" hidden>🔒 Today’s checklist is locked. Your history is saved; changes apply from tomorrow.</div>
           <div class="paused-summary" id="paused-summary" hidden><span>Paused activities</span><button class="text-button" id="show-paused" type="button">View &amp; resume <b id="paused-count">0</b></button></div>
           <section class="paused-section" id="paused-section" hidden aria-label="Paused activities"><ul class="paused-list" id="paused-list"></ul></section>
@@ -67,7 +67,7 @@
       <section class="view" id="profile-view" aria-labelledby="profile-title" hidden>
         <div class="page-heading"><p class="eyebrow">YOUR PERSONAL BESTS</p><h1 id="profile-title">The work is yours.</h1><p>Your data stays on this device.</p></div>
         <section class="profile-hero"><div class="profile-avatar" id="profile-rank-icon">🌱</div><p class="eyebrow">CURRENT RANK</p><h2 id="profile-rank-name">Unranked</h2><p id="profile-rank-caption">Your next milestone is waiting.</p><div class="rank-progress-track"><span id="rank-xp-fill"></span></div><p class="rank-progress-copy" id="rank-progress-copy"></p></section>
-        <section class="profile-stats"><article><span>⚡</span><strong id="profile-lifetime-xp">0</strong><small>lifetime XP</small></article><article><span>🔥</span><strong id="profile-current-streak">0</strong><small>current streak</small></article><article><span>🏆</span><strong id="profile-best-streak">0</strong><small>best streak</small></article><article><span>✓</span><strong id="completed-activities">0</strong><small>activities done</small></article></section>
+        <section class="profile-stats"><article><span>⚡</span><strong id="profile-lifetime-xp">0</strong><small>lifetime XP</small></article><article><span>🔥</span><strong id="profile-current-streak">0</strong><small>current streak</small></article><article><span>🏆</span><strong id="profile-best-streak">0</strong><small>best streak</small></article><article><span>✓</span><strong id="completed-activities">0</strong><small>activities done</small></article><article><span>✧</span><strong id="profile-achievements">0 / 11</strong><small>achievements</small></article></section>
         <section class="panel next-rank-panel" id="next-rank-panel"></section>
         <section class="panel unlocked-panel"><div class="panel-title"><div><p class="eyebrow">MILESTONES KEPT</p><h2>Unlocked ranks</h2></div><button class="text-button" type="button" data-view="achievements">All achievements →</button></div><div id="profile-rank-list" class="profile-rank-list"></div></section>
       </section>
@@ -94,7 +94,7 @@
     <dialog id="settings-dialog" class="modal settings-modal">
       <div class="dialog-heading"><div><p class="eyebrow">YOUR APP, YOUR RULES</p><h2>Settings</h2></div><button class="icon-button close-settings" type="button" aria-label="Close">×</button></div>
       <section class="settings-section"><p class="eyebrow">REMINDERS</p><label class="switch-row" for="notification-enabled"><span><strong>9:15 PM in-app warning</strong><small>Best effort while the app is open</small></span><input id="notification-enabled" type="checkbox"><i class="switch" aria-hidden="true"></i></label><p class="settings-copy">At 9:15 PM IST, StreakUp shows a heads-up. Browser notifications may be suspended when the app is closed and are never guaranteed.</p><button class="button button-secondary" id="request-notification" type="button">Enable browser notifications</button><p class="permission-state" id="notification-status"></p></section>
-      <section class="settings-section"><p class="eyebrow">9:00 PM EMAIL REMINDER</p><p class="settings-copy"><strong id="email-status">Not configured</strong><br>Email reminders are sent by the optional GitHub Actions backend, not this app. No email address or credential is stored here.</p><a class="text-button" href="README.md#optional-secure-email-reminder" target="_blank" rel="noreferrer">Secure setup instructions →</a></section>
+      <section class="settings-section"><p class="eyebrow">9:00 PM EMAIL REMINDER</p><p class="settings-copy"><strong id="email-status">Not configured</strong><br>Email reminders are sent by the optional GitHub Actions backend, not this app. No email address or credential is stored here.</p><a class="text-button" href="https://github.com/SANJAY-192/STREAKUP#optional-secure-email-reminder" target="_blank" rel="noreferrer">Secure setup instructions →</a></section>
       <section class="settings-section"><p class="eyebrow">LOCAL BACKUP</p><p class="settings-copy">Your history stays in this browser’s IndexedDB. Export a private JSON backup before changing devices.</p><div class="settings-actions"><button class="button button-secondary" id="export-data" type="button">Export JSON</button><button class="button button-secondary" id="import-data" type="button">Restore JSON</button><input id="import-file" type="file" accept="application/json,.json" hidden></div></section>
       <section class="settings-section app-info"><p class="eyebrow">ABOUT STREAKUP</p><p class="settings-copy">Private by design. No account, analytics, cloud sync, or app server. Built for your own discipline, one day at a time.</p><p class="privacy-note">Data is stored only on this device. Clearing site data removes it.</p></section>
     </dialog>
@@ -104,8 +104,8 @@
       <p class="eyebrow">A NEW CHAPTER BEGINS</p><div class="celebration-icon" id="celebration-icon">🌱</div><h2 id="celebration-rank">Beginner</h2><p class="celebration-copy" id="celebration-copy">You earned your place.</p><div class="celebration-milestones" id="celebration-milestones"></div><p class="celebration-message">You didn’t wait for motivation. You built momentum. Keep going.</p><button class="button button-primary" id="celebration-done" type="button">Keep the momentum</button>
     </dialog>
 
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="core.js" defer></script>
-    <script src="script.js" defer></script>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <script src="core.js?v=3" defer></script>
+    <script src="script.js?v=3" defer></script>
   </body>
 </html>

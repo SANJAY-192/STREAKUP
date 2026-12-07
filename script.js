@@ -42,6 +42,8 @@
     xpFill: $("#xp-fill"),
     checklist: $("#activity-list"),
     empty: $("#empty-state"),
+    emptyTitle: $("#empty-title"),
+    emptyCopy: $("#empty-copy"),
     activeCount: $("#progress-count"),
     progressCopy: $("#progress-copy"),
     dayProgress: $("#day-progressbar"),
@@ -68,6 +70,7 @@
     profileCurrentStreak: $("#profile-current-streak"),
     profileBestStreak: $("#profile-best-streak"),
     profileCompleted: $("#completed-activities"),
+    profileAchievements: $("#profile-achievements"),
     profileRankProgress: $("#rank-progress-copy"),
     settingsButton: $("#open-settings"),
     settingsDialog: $("#settings-dialog"),
@@ -129,15 +132,6 @@
     });
   }
 
-  function readSavedState() {
-    return new Promise((resolve, reject) => {
-      const transaction = database.transaction(STORE_NAME, "readonly");
-      const request = transaction.objectStore(STORE_NAME).get(STATE_KEY);
-      request.onsuccess = () => resolve(request.result ?? null);
-      request.onerror = () => reject(request.error || new Error("Could not read your saved progress."));
-    });
-  }
-
   function persistState(nextState) {
     return new Promise((resolve, reject) => {
       const transaction = database.transaction(STORE_NAME, "readwrite");
@@ -148,7 +142,40 @@
     });
   }
 
-  function mutate(mutator) {
+  function initializeSavedState() {
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, "readwrite");
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.get(STATE_KEY);
+      let reconciliation;
+      request.onsuccess = () => {
+        try {
+          const saved = request.result;
+          state = saved?.schemaVersion === 2
+            ? saved
+            : saved ? Core.migrateLegacy(saved, nowMs()) : Core.makeFreshState(nowMs());
+          reconciliation = Core.reconcile(state, nowMs());
+          if (state.motivationDate !== todayKey()) {
+            state.motivationDate = todayKey();
+            state.motivation = MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
+          }
+          store.put(state, STATE_KEY);
+        } catch (error) {
+          transaction.abort();
+          reject(error);
+        }
+      };
+      request.onerror = () => {
+        transaction.abort();
+        reject(request.error || new Error("Could not read your saved progress."));
+      };
+      transaction.oncomplete = () => resolve(reconciliation);
+      transaction.onerror = () => reject(transaction.error || new Error("Could not initialize local data."));
+      transaction.onabort = () => reject(transaction.error || new Error("Initializing local data was interrupted."));
+    });
+  }
+
+  function mutate(mutator, { broadcast = true } = {}) {
     return new Promise((resolve, reject) => {
       const transaction = database.transaction(STORE_NAME, "readwrite");
       const store = transaction.objectStore(STORE_NAME);
@@ -156,7 +183,14 @@
       let result;
       request.onsuccess = () => {
         try {
-          state = request.result || Core.makeFreshState(nowMs());
+          const saved = request.result;
+          state = saved?.schemaVersion === 2
+            ? saved
+            : saved ? Core.migrateLegacy(saved, nowMs()) : Core.makeFreshState(nowMs());
+          if (state.motivationDate !== todayKey()) {
+            state.motivationDate = todayKey();
+            state.motivation = MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
+          }
           result = mutator(state);
           const reconciliation = Core.reconcile(state, nowMs());
           const newlyUnlocked = [
@@ -177,10 +211,12 @@
         reject(request.error || new Error("Could not update your progress."));
       };
       transaction.oncomplete = () => {
-        try {
-          localStorage.setItem("streakup-updated-at", String(nowMs()));
-        } catch (_) {
-          // IndexedDB remains the source of truth when storage events are unavailable.
+        if (broadcast) {
+          try {
+            localStorage.setItem("streakup-updated-at", `${nowMs()}-${Math.random().toString(36).slice(2)}`);
+          } catch (_) {
+            // IndexedDB remains the source of truth when storage events are unavailable.
+          }
         }
         render();
         if (result?.unlockedRanks) {
@@ -194,21 +230,7 @@
   }
 
   async function reloadState() {
-    const saved = await readSavedState();
-    if (!saved) return;
-    state = saved.schemaVersion === 2 ? saved : Core.migrateLegacy(saved, nowMs());
-    const reconciled = Core.reconcile(state, nowMs());
-    await persistState(state);
-    if (reconciled.newlyUnlockedRanks?.length) queueRankCelebrations(reconciled.newlyUnlockedRanks);
-    render();
-  }
-
-  function ensureToday(stateToUpdate) {
-    const key = todayKey();
-    if (!stateToUpdate.days[key]) {
-      stateToUpdate.days[key] = Core.createDayRecord(stateToUpdate, key);
-    }
-    return stateToUpdate.days[key];
+    await mutate(() => null, { broadcast: false });
   }
 
   function toast(message, kind = "info") {
@@ -237,6 +259,7 @@
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-current", active ? "page" : "false");
     });
+    if (viewName === "home") renderHome();
     if (viewName === "calendar") renderCalendar();
     if (viewName === "achievements") renderAchievements();
     if (viewName === "profile") renderProfile();
@@ -300,6 +323,12 @@
     elements.dayProgress.setAttribute("aria-valuenow", String(percentage));
     elements.dayProgressFill.style.width = `${percentage}%`;
     elements.empty.hidden = tasks.length > 0;
+    if (!tasks.length) {
+      elements.emptyTitle.textContent = locked ? "Nothing was scheduled for this day." : "Start with one promise to yourself.";
+      elements.emptyCopy.textContent = locked
+        ? "Add an activity now and it will appear on tomorrow’s checklist."
+        : "Your activities repeat each day until you pause or delete them.";
+    }
     tasks.forEach((task, index) => {
       const item = document.createElement("article");
       item.className = `activity-card${task.status === "complete" ? " is-complete" : ""}`;
@@ -361,15 +390,25 @@
     elements.rankIcon.textContent = rank?.icon || "✦";
     elements.lifetimeXp.textContent = String(state.lifetimeXP);
     renderRankProgress(elements.rankNext, elements.rankProgress);
+    const next = nextRank();
+    const progress = next ? Math.round((Math.min(1, state.lifetimeXP / next.xp) +
+      Math.min(1, state.bestStreak / next.streak)) * 50) : 100;
+    $("#home-rank-card").innerHTML = `
+      <div class="rank-overview">
+        <span class="rank-overview-icon">${rank?.icon || "✦"}</span>
+        <span class="rank-overview-copy"><strong>${escapeHtml(rank?.name || "Your first rank is ahead")}</strong>
+        <small>${escapeHtml(rankProgressText())}</small></span>
+        <span class="rank-overview-progress" aria-label="Rank progress"><span style="width:${progress}%"></span></span>
+      </div>`;
     elements.motivation.textContent = state.motivation || MESSAGES[0];
     elements.motivationDate.textContent = `${elements.date.textContent} · IST`;
     renderTasks();
     if (now > 0) setReminderStatus();
   }
 
-  function recordColor(record) {
-    if (!record || !record.tasks?.length) return "empty";
-    if (!record.locked) return "today";
+  function recordColor(record, date) {
+    if (!record || !activeTasks(record).length) return "empty";
+    if (!record.locked) return date === todayKey() ? "today" : "empty";
     return record.complete ? "complete" : "missed";
   }
 
@@ -380,14 +419,15 @@
     }).format(monthDate);
     const firstWeekday = monthDate.getUTCDay();
     const daysInMonth = new Date(Date.UTC(calendarMonth.year, calendarMonth.month + 1, 0)).getUTCDate();
-    const cells = [];
+    const cells = ["S", "M", "T", "W", "T", "F", "S"]
+      .map((weekday) => `<span class="weekday" role="columnheader">${weekday}</span>`);
     for (let blank = 0; blank < firstWeekday; blank += 1) {
       cells.push('<span class="calendar-blank" aria-hidden="true"></span>');
     }
     for (let day = 1; day <= daysInMonth; day += 1) {
       const key = `${calendarMonth.year}-${String(calendarMonth.month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
       const record = state.days[key];
-      const color = recordColor(record);
+      const color = recordColor(record, key);
       const current = key === todayKey();
       cells.push(`<button type="button" class="calendar-day is-${color}${current ? " is-today" : ""}${key === selectedDate ? " is-selected" : ""}" data-date="${key}" aria-label="${key}${record ? `, ${color}` : ", no activity data"}" aria-pressed="${key === selectedDate}">${day}</button>`);
     }
@@ -444,6 +484,7 @@
     elements.profileCompleted.textContent = String(Object.values(state.days).reduce((sum, record) => (
       sum + record.tasks.filter((task) => task.status === "complete").length
     ), 0));
+    elements.profileAchievements.textContent = `${state.achievementsUnlocked.length} / ${Core.ACHIEVEMENTS.length}`;
     elements.profileRankCaption.textContent = rankProgressText();
     renderRankProgress(elements.profileRankProgress, elements.rankProgress);
     elements.profileRankList.innerHTML = Core.RANKS.filter((item) => state.ranksUnlocked.includes(item.id))
@@ -496,7 +537,7 @@
       if (id) {
         Core.updateActivity(nextState, id, { name }, nowMs());
       } else {
-        const idForNewActivity = crypto.randomUUID ? crypto.randomUUID() : `activity-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const idForNewActivity = window.crypto?.randomUUID?.() || `activity-${Date.now()}-${Math.random().toString(36).slice(2)}`;
         Core.addActivity(nextState, { id: idForNewActivity, name }, nowMs());
       }
     });
@@ -602,11 +643,12 @@
     const millis = Core.timeUntil(nowMs(), 21 * 60 + 15);
     window.setTimeout(() => {
       const record = todayRecord();
+      const currentMinutes = Core.minutesOfIstDay(nowMs());
       if (state.settings.reminderEnabled && state.settings.browserNotificationsEnabled && !record?.locked &&
+          currentMinutes >= 21 * 60 + 15 && currentMinutes < 21 * 60 + 30 &&
           "Notification" in window && Notification.permission === "granted") {
         new Notification("StreakUp · 15 minutes left", {
           body: "Finish your checklist before the 9:30 PM IST deadline.",
-          icon: "icons/icon-192.png",
           tag: `streakup-warning-${todayKey()}`
         });
       }
@@ -681,10 +723,14 @@
     const restored = validateBackup(parsed);
     if (!window.confirm("Restore this backup and replace the progress currently stored on this device? This cannot be undone.")) return;
     restored.restoredAt = new Date().toISOString();
-    await persistState(restored);
     state = restored;
     const reconciled = Core.reconcile(state, nowMs());
     await persistState(state);
+    try {
+      localStorage.setItem("streakup-updated-at", `${nowMs()}-${Math.random().toString(36).slice(2)}`);
+    } catch (_) {
+      // IndexedDB remains the source of truth when storage events are unavailable.
+    }
     render();
     if (reconciled.newlyUnlockedRanks?.length) queueRankCelebrations(reconciled.newlyUnlockedRanks);
     toast("Backup restored successfully.");
@@ -724,7 +770,8 @@
       const next = calendarMonth.month === 11
         ? { year: calendarMonth.year + 1, month: 0 }
         : { year: calendarMonth.year, month: calendarMonth.month + 1 };
-      const current = { year: asDate(todayKey()).getFullYear(), month: asDate(todayKey()).getMonth() };
+      const [currentYear, currentMonth] = todayKey().split("-").map(Number);
+      const current = { year: currentYear, month: currentMonth - 1 };
       if (next.year < current.year || (next.year === current.year && next.month <= current.month)) {
         calendarMonth = next;
         renderCalendar();
@@ -775,32 +822,30 @@
       };
     });
     window.setInterval(() => {
-      elements.clock.textContent = new Intl.DateTimeFormat("en-IN", {
-        hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata"
-      }).format(new Date());
+      updateClock();
       setReminderStatus();
+      if (state.motivationDate !== todayKey()) runAction(() => reloadState());
     }, 30_000);
+  }
+
+  function updateClock() {
+    elements.clock.textContent = new Intl.DateTimeFormat("en-IN", {
+      hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata"
+    }).format(new Date());
   }
 
   async function initialize() {
     if (!("indexedDB" in window)) throw new Error("This browser does not support IndexedDB, which StreakUp needs to save your progress.");
     database = await openDatabase();
-    const saved = await readSavedState();
-    state = saved?.schemaVersion === 2 ? saved : saved ? Core.migrateLegacy(saved, nowMs()) : Core.makeFreshState(nowMs());
-    const reconciliation = Core.reconcile(state, nowMs());
-    if (state.motivationDate !== todayKey()) {
-      state.motivationDate = todayKey();
-      state.motivation = MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
-    }
-    await persistState(state);
+    const reconciliation = await initializeSavedState();
     selectedDate = todayKey();
-    const currentDate = asDate(todayKey());
-    calendarMonth = { year: currentDate.getFullYear(), month: currentDate.getMonth() };
+    const [currentYear, currentMonth] = todayKey().split("-").map(Number);
+    calendarMonth = { year: currentYear, month: currentMonth - 1 };
     bindEvents();
+    updateClock();
     render();
     if (reconciliation.newlyUnlockedRanks?.length) queueRankCelebrations(reconciliation.newlyUnlockedRanks);
     setupReminderTimers();
-    scheduleWarningNotification();
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("./service-worker.js").catch((error) => {
         console.warn("Offline support could not be registered:", error);

@@ -347,7 +347,7 @@
       ranksUnlocked: [],
       achievementsUnlocked: [],
       settings: {
-        reminderEnabled: Boolean(legacy?.settings?.reminderEnabled),
+        reminderEnabled: legacy?.settings?.reminderEnabled !== false,
         reminderTime: "21:15",
         emailRemindersConfigured: false
       },
@@ -391,16 +391,21 @@
     const dates = Object.keys(state.days).filter((date) => state.days[date].locked).sort();
     if (dates.length) {
       state.lastEvaluatedDate = addDays(dates[0], -1);
+      let previousDate = null;
       for (const date of dates) {
         const record = state.days[date];
+        if (previousDate && addDays(previousDate, 1) !== date) state.currentStreak = 0;
         state.currentStreak = record.complete ? state.currentStreak + 1 : 0;
         state.bestStreak = Math.max(state.bestStreak, state.currentStreak);
         record.streakAfter = state.currentStreak;
         state.lastEvaluatedDate = date;
+        previousDate = date;
       }
     } else {
       state.lastEvaluatedDate = addDays(today, -1);
     }
+    const evaluatedThrough = isPastDeadline(timestamp) ? today : addDays(today, -1);
+    if (state.lastEvaluatedDate < evaluatedThrough) state.currentStreak = 0;
     state.ranksUnlocked = RANKS.filter((rank) => rankRequirement(rank, state)).map((rank) => rank.id);
     unlockProgress(state);
     return state;
@@ -419,7 +424,7 @@
       ranksUnlocked: [],
       achievementsUnlocked: [],
       settings: {
-        reminderEnabled: false,
+        reminderEnabled: true,
         reminderTime: "21:15",
         emailRemindersConfigured: false
       },
