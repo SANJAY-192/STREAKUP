@@ -41,6 +41,7 @@
   let reminderTimer;
   let dateChangeTimer;
   let installPrompt;
+  const stateChannel = "BroadcastChannel" in window ? new BroadcastChannel("streakup-state") : null;
 
   function freshState() {
     return {
@@ -78,11 +79,47 @@
     });
   }
 
-  function saveState() {
+  function replaceState(savedState) {
+    let next = savedState && typeof savedState === "object" ? savedState : freshState();
+    if (!Array.isArray(next.activities) || !next.days || typeof next.days !== "object" || Array.isArray(next.days)
+      || !Number.isSafeInteger(next.xp) || next.xp < 0) next = freshState();
+    Object.keys(state).forEach((key) => delete state[key]);
+    Object.assign(state, next);
+    if (!state.settings || typeof state.settings.reminderEnabled !== "boolean"
+      || typeof state.settings.reminderTime !== "string") {
+      state.settings = { reminderEnabled: false, reminderTime: "20:00" };
+    }
+  }
+
+  function updateState(mutator) {
     return new Promise((resolve, reject) => {
       const transaction = database.transaction("state", "readwrite");
-      transaction.objectStore("state").put(state, STATE_KEY);
-      transaction.oncomplete = () => resolve();
+      const store = transaction.objectStore("state");
+      const request = store.get(STATE_KEY);
+      let result;
+      request.onsuccess = () => {
+        try {
+          replaceState(request.result || freshState());
+          result = mutator();
+          store.put(state, STATE_KEY);
+        } catch (error) {
+          try {
+            transaction.abort();
+          } catch {
+            reject(error);
+            return;
+          }
+          reject(error);
+        }
+      };
+      transaction.oncomplete = () => {
+        try {
+          stateChannel?.postMessage("updated");
+        } catch {
+          return resolve(result);
+        }
+        resolve(result);
+      };
       transaction.onerror = () => reject(transaction.error || new Error("Could not save your changes."));
       transaction.onabort = () => reject(transaction.error || new Error("Saving your changes was interrupted."));
     });
@@ -284,19 +321,24 @@
   }
 
   async function toggleActivity(id) {
-    const record = dayRecord();
-    const index = record.completedIds.indexOf(id);
-    if (index >= 0) record.completedIds.splice(index, 1);
-    else {
-      record.completedIds.push(id);
-      if (!record.awardedIds.includes(id)) {
-        record.awardedIds.push(id);
-        state.xp += 10;
-      }
-    }
-    maybeAwardDailyBonus(record);
     try {
-      await saveState();
+      await updateState(() => {
+        activeDate = effectiveDate();
+        const record = dayRecord();
+        const index = record.completedIds.indexOf(id);
+        if (index >= 0) {
+          record.completedIds.splice(index, 1);
+          record.complete = allDone(record);
+          return;
+        }
+        if (!state.activities.some((activity) => activity.id === id)) return;
+        record.completedIds.push(id);
+        if (!record.awardedIds.includes(id)) {
+          record.awardedIds.push(id);
+          state.xp += 10;
+        }
+        maybeAwardDailyBonus(record);
+      });
       render();
     } catch (error) {
       showToast(error.message);
@@ -339,15 +381,27 @@
       return;
     }
     const id = document.querySelector("#activity-id").value;
-    const existingIndex = state.activities.findIndex((item) => item.id === id);
     const activity = { id: id || safeId(), name, duration, emoji };
-    if (existingIndex >= 0) state.activities[existingIndex] = activity;
-    else state.activities.push(activity);
-    maybeAwardDailyBonus(dayRecord());
-    saveState().then(() => {
+    updateState(() => {
+      activeDate = effectiveDate();
+      const existingIndex = state.activities.findIndex((item) => item.id === id);
+      if (id && existingIndex < 0) return false;
+      if (existingIndex >= 0) state.activities[existingIndex] = activity;
+      else {
+        state.activities.push(activity);
+        dayRecord().complete = false;
+      }
+      return true;
+    }).then((saved) => {
+      if (!saved) {
+        elements.dialog.close();
+        render();
+        showToast("That habit changed in another open StreakUp. Please reopen it.");
+        return;
+      }
       elements.dialog.close();
       render();
-      showToast(existingIndex >= 0 ? "Habit updated." : "A new habit is in your routine.");
+      showToast(id ? "Habit updated." : "A new habit is in your routine.");
     }).catch((saveError) => showToast(saveError.message));
   }
 
@@ -355,11 +409,24 @@
     const id = document.querySelector("#activity-id").value;
     const activity = state.activities.find((item) => item.id === id);
     if (!activity || !window.confirm(`Delete “${activity.name}” from your routine? Past progress stays in your calendar.`)) return;
-    state.activities = state.activities.filter((item) => item.id !== id);
-    const record = dayRecord();
-    record.completedIds = record.completedIds.filter((completedId) => completedId !== id);
-    maybeAwardDailyBonus(record);
-    saveState().then(() => {
+    updateState(() => {
+      activeDate = effectiveDate();
+      const existing = state.activities.find((item) => item.id === id);
+      if (!existing) return false;
+      const record = dayRecord();
+      const wasCompleted = record.completedIds.includes(id);
+      const wasDayComplete = record.complete;
+      state.activities = state.activities.filter((item) => item.id !== id);
+      record.completedIds = record.completedIds.filter((completedId) => completedId !== id);
+      record.complete = wasDayComplete && wasCompleted && allDone(record);
+      return true;
+    }).then((deleted) => {
+      if (!deleted) {
+        elements.dialog.close();
+        render();
+        showToast("That habit was already removed in another open StreakUp.");
+        return;
+      }
       elements.dialog.close();
       render();
       showToast("Habit removed. Your past progress is still here.");
@@ -402,21 +469,24 @@
 
   async function saveReminder(event) {
     event.preventDefault();
-    state.settings.reminderEnabled = document.querySelector("#reminder-enabled").checked;
-    state.settings.reminderTime = document.querySelector("#reminder-time").value || "20:00";
+    const reminderEnabled = document.querySelector("#reminder-enabled").checked;
+    const reminderTime = document.querySelector("#reminder-time").value || "20:00";
     let notice = "Reminder settings saved.";
-    if (state.settings.reminderEnabled && "Notification" in window && Notification.permission === "default") {
+    if (reminderEnabled && "Notification" in window && Notification.permission === "default") {
       try {
         const permission = await Notification.requestPermission();
         if (permission !== "granted") notice = "Saved. Browser notifications are off; the in-app reminder works while StreakUp is open.";
       } catch {
         notice = "Saved. This browser could not enable notifications.";
       }
-    } else if (state.settings.reminderEnabled && !("Notification" in window)) {
+    } else if (reminderEnabled && !("Notification" in window)) {
       notice = "Saved. This browser does not support notifications; the reminder works while StreakUp is open.";
     }
     try {
-      await saveState();
+      await updateState(() => {
+        state.settings = { reminderEnabled, reminderTime };
+      });
+      render();
       scheduleReminder();
       showToast(notice);
     } catch (error) {
@@ -424,28 +494,35 @@
     }
   }
 
-  function exportBackup() {
-    const backup = {
-      format: "StreakUpBackup",
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      data: {
-        activities: state.activities,
-        days: state.days,
-        settings: state.settings,
-        xp: state.xp
-      }
-    };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `streakup-backup-${localDateKey(new Date())}.json`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    showToast("Your backup file is ready.");
+  async function exportBackup() {
+    try {
+      replaceState(await readState());
+      activeDate = effectiveDate();
+      render();
+      const backup = {
+        format: "StreakUpBackup",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: {
+          activities: state.activities,
+          days: state.days,
+          settings: state.settings,
+          xp: state.xp
+        }
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `streakup-backup-${localDateKey(new Date())}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast("Your backup file is ready.");
+    } catch (error) {
+      showToast(error.message);
+    }
   }
 
   function validateBackup(input) {
@@ -513,11 +590,12 @@
       const parsed = JSON.parse(await file.text());
       const restored = validateBackup(parsed);
       if (!window.confirm("Restore this backup? It will replace the data saved on this device.")) return;
-      state.activities = restored.activities;
-      state.days = restored.days;
-      state.xp = restored.xp;
-      state.settings = restored.settings;
-      await saveState();
+      await updateState(() => {
+        state.activities = restored.activities;
+        state.days = restored.days;
+        state.xp = restored.xp;
+        state.settings = restored.settings;
+      });
       render();
       scheduleReminder();
       showToast("Backup restored successfully.");
@@ -558,16 +636,10 @@
   async function initialize() {
     try {
       database = await openDatabase();
-      Object.assign(state, await readState());
-      if (!Array.isArray(state.activities) || !state.days || typeof state.days !== "object"
-        || !Number.isFinite(state.xp) || state.xp < 0) Object.assign(state, freshState());
-      if (!state.settings || typeof state.settings.reminderEnabled !== "boolean"
-        || typeof state.settings.reminderTime !== "string") {
-        state.settings = { reminderEnabled: false, reminderTime: "20:00" };
-      }
       activeDate = effectiveDate();
-      maybeAwardDailyBonus(dayRecord());
-      await saveState();
+      await updateState(() => {
+        dayRecord();
+      });
       render();
       scheduleReminder();
       scheduleDateChange();
@@ -595,15 +667,27 @@
   window.addEventListener("beforeinstallprompt", handleInstallPrompt);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
+      readState().then((savedState) => {
+        replaceState(savedState);
+        activeDate = effectiveDate();
+        render();
+        scheduleReminder();
+        scheduleDateChange();
+      }).catch((error) => showToast(error.message));
+    }
+  });
+  stateChannel?.addEventListener("message", () => {
+    readState().then((savedState) => {
+      replaceState(savedState);
       activeDate = effectiveDate();
       render();
       scheduleReminder();
-      scheduleDateChange();
-    }
+    }).catch((error) => showToast(error.message));
   });
   window.addEventListener("pagehide", () => {
     clearTimeout(reminderTimer);
     clearTimeout(dateChangeTimer);
+    stateChannel?.close();
   });
 
   initialize();
