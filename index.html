@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f6f7fb">
+    <meta name="description" content="A cheerful, private habit tracker that works offline.">
+    <title>StreakUp — tiny steps, big momentum</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="StreakUp home">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span>streak<span class="brand-up">up</span></span>
+      </a>
+      <button class="icon-button install-button" id="install-button" type="button" hidden aria-label="Install StreakUp">⇩</button>
+    </header>
+
+    <main class="app-shell">
+      <section class="welcome-row">
+        <div>
+          <p class="eyebrow" id="today-label">YOUR DAILY RESET</p>
+          <h1>Small steps.<br><span class="text-gradient">Strong streaks.</span></h1>
+          <p class="welcome-copy">Show up for yourself, one little win at a time.</p>
+        </div>
+        <div class="mascot" aria-hidden="true"><span>🌱</span><i>✦</i></div>
+      </section>
+
+      <section class="stats-grid" aria-label="Your progress">
+        <article class="stat-card streak-card">
+          <span class="stat-icon">🔥</span>
+          <div><strong id="current-streak">0</strong><span>day streak</span></div>
+          <small>BEST <b id="best-streak">0</b></small>
+        </article>
+        <article class="stat-card xp-card">
+          <span class="stat-icon">⚡</span>
+          <div><strong id="total-xp">0</strong><span>total XP</span></div>
+          <small>LEVEL <b id="level-number">1</b></small>
+        </article>
+      </section>
+
+      <section class="panel today-panel" aria-labelledby="routine-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="routine-date">TODAY</p>
+            <h2 id="routine-title">Your daily routine</h2>
+          </div>
+          <button class="button button-primary button-small" id="add-activity" type="button"><span>＋</span> Add habit</button>
+        </div>
+        <div class="day-progress">
+          <div class="progress-label"><span id="progress-copy">Let’s get started!</span><b id="progress-count">0 / 0</b></div>
+          <div class="progress-track" role="progressbar" aria-label="Today's completed habits" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="day-progressbar"><span id="day-progress-fill"></span></div>
+        </div>
+        <div class="activity-list" id="activity-list"></div>
+        <div class="empty-state" id="empty-state">
+          <span class="empty-illustration" aria-hidden="true">☀️</span>
+          <h3>Your next chapter starts here</h3>
+          <p>Add a tiny daily habit and give yourself a reason to celebrate.</p>
+          <button class="button button-primary" type="button" data-open-activity>Create my first habit</button>
+        </div>
+      </section>
+
+      <section class="panel calendar-panel" aria-labelledby="calendar-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">CONSISTENCY, NOT PERFECTION</p><h2 id="calendar-title">Your progress</h2></div>
+          <div class="month-nav"><button class="icon-button" id="previous-month" type="button" aria-label="Previous month">‹</button><span id="calendar-month"></span><button class="icon-button" id="next-month" type="button" aria-label="Next month">›</button></div>
+        </div>
+        <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="Monthly habit progress"></div>
+        <div class="calendar-legend"><span><i class="legend-dot done-dot"></i>All done</span><span><i class="legend-dot some-dot"></i>In progress</span><span><i class="legend-dot"></i>Rest of the days</span></div>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="panel achievements-panel">
+          <div class="section-heading"><div><p class="eyebrow">LITTLE WINS ADD UP</p><h2>Achievements</h2></div><span class="trophy-icon">🏆</span></div>
+          <div class="achievement-list" id="achievement-list"></div>
+        </article>
+        <article class="panel reminder-panel">
+          <div class="section-heading"><div><p class="eyebrow">A GENTLE NUDGE</p><h2>Daily reminder</h2></div><span class="reminder-icon">🔔</span></div>
+          <p class="reminder-note">Reminders are best-effort. Your browser may not notify you while StreakUp is closed.</p>
+          <form id="reminder-form" class="reminder-form">
+            <label class="switch-row" for="reminder-enabled"><span>Enable reminder</span><input id="reminder-enabled" type="checkbox"><i class="switch" aria-hidden="true"></i></label>
+            <label class="time-label" for="reminder-time">Reminder time</label>
+            <div class="reminder-controls"><input id="reminder-time" type="time" value="20:00"><button class="button button-dark button-small" type="submit">Save</button></div>
+          </form>
+        </article>
+      </section>
+
+      <section class="backup-row" aria-label="Backup and restore">
+        <div><strong>Your data stays yours.</strong><span>Saved on this device only.</span></div>
+        <div class="backup-actions"><button class="text-button" id="export-data" type="button">Export backup</button><button class="text-button" id="import-data" type="button">Restore backup</button><input id="import-file" type="file" accept="application/json,.json" hidden></div>
+      </section>
+      <p class="privacy-note">No accounts, no tracking, no cloud sync. Export a backup if you switch devices.</p>
+    </main>
+
+    <dialog id="activity-dialog" class="activity-dialog">
+      <form id="activity-form" method="dialog">
+        <div class="dialog-heading"><div><p class="eyebrow" id="dialog-eyebrow">MAKE IT YOURS</p><h2 id="dialog-title">New daily habit</h2></div><button class="icon-button close-dialog" type="button" aria-label="Close">×</button></div>
+        <input id="activity-id" type="hidden">
+        <label for="activity-name">Habit name</label>
+        <input id="activity-name" name="name" type="text" maxlength="48" placeholder="e.g. Read a few pages" required autocomplete="off">
+        <div class="form-pair">
+          <div><label for="activity-duration">Minutes</label><input id="activity-duration" name="duration" type="number" min="1" max="1440" value="10" required></div>
+          <div><label for="activity-emoji">Emoji</label><input id="activity-emoji" name="emoji" type="text" maxlength="8" value="✨" required aria-label="Habit emoji"></div>
+        </div>
+        <p class="form-error" id="form-error" role="alert"></p>
+        <div class="dialog-actions"><button class="button button-quiet" id="delete-activity" type="button" hidden>Delete</button><button class="button button-primary" type="submit">Save habit</button></div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <footer><span>Made for your own kind of progress.</span><span>✦</span></footer>
+    <script src="script.js" defer></script>
+  </body>
+</html>
