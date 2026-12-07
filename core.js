@@ -248,7 +248,8 @@
     };
     state.activities.push(activity);
     const record = createDayRecord(state, effectiveDate);
-    if (!record.locked && effectiveDate === dateKeyAt(timestamp)) {
+    if (!record.locked && effectiveDate === dateKeyAt(timestamp) &&
+        !record.tasks.some((task) => task.id === activity.id)) {
       record.tasks.push(makeTask(activity));
       refreshTaskOrder(record, state);
     }
@@ -264,6 +265,9 @@
       const current = state.days[dateKeyAt(timestamp)];
       const task = current?.tasks.find((item) => item.id === id);
       if (task && !current.locked && effectiveDate === current.date) task.name = updates.name;
+      const scheduled = state.days[effectiveDate];
+      const scheduledTask = scheduled?.tasks.find((item) => item.id === id);
+      if (scheduledTask && !scheduled.locked && effectiveDate !== current?.date) scheduledTask.name = updates.name;
     }
     return activity;
   }
@@ -283,6 +287,14 @@
       else if (!paused && task?.status === "paused") task.status = "pending";
       refreshTaskOrder(record, state);
     }
+    const scheduled = state.days[effectiveDate];
+    if (scheduled && !scheduled.locked && effectiveDate !== record?.date) {
+      const task = scheduled.tasks.find((item) => item.id === id);
+      if (paused && task?.status === "pending") task.status = "paused";
+      else if (!paused && !task) scheduled.tasks.push(makeTask(activity));
+      else if (!paused && task?.status === "paused") task.status = "pending";
+      refreshTaskOrder(scheduled, state);
+    }
     return activity;
   }
 
@@ -296,6 +308,12 @@
       const task = record.tasks.find((item) => item.id === id);
       if (task?.status === "pending" || task?.status === "paused") task.status = "removed";
       refreshTaskOrder(record, state);
+    }
+    const scheduled = state.days[effectiveDate];
+    if (scheduled && !scheduled.locked && effectiveDate !== record?.date) {
+      const task = scheduled.tasks.find((item) => item.id === id);
+      if (task?.status === "pending" || task?.status === "paused") task.status = "removed";
+      refreshTaskOrder(scheduled, state);
     }
     return activity;
   }

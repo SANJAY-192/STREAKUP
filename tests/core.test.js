@@ -27,6 +27,28 @@ test("activities added after the deadline are assigned to tomorrow", () => {
   assert.deepEqual(core.createDayRecord(state, "2026-12-08").tasks.map((task) => task.id), [activity.id]);
 });
 
+test("pause, resume, rename, and delete after the deadline update only tomorrow's unlocked snapshot", () => {
+  const state = core.makeFreshState(IST);
+  add(state, "Read", 0, at(10));
+  add(state, "Walk", 1, at(10));
+  const today = core.ensureCurrentDay(state, at(10));
+  const tomorrow = core.createDayRecord(state, "2026-12-08");
+  core.reconcile(state, at(22));
+
+  core.setPaused(state, "Read-0", true, at(22));
+  assert.equal(today.locked, true);
+  assert.equal(today.tasks.find((task) => task.id === "Read-0").status, "pending");
+  assert.equal(tomorrow.tasks.find((task) => task.id === "Read-0").status, "paused");
+
+  core.setPaused(state, "Read-0", false, at(22));
+  core.updateActivity(state, "Read-0", { name: "Read a chapter" }, at(22));
+  assert.equal(tomorrow.tasks.find((task) => task.id === "Read-0").status, "pending");
+  assert.equal(tomorrow.tasks.find((task) => task.id === "Read-0").name, "Read a chapter");
+  core.deleteActivity(state, "Walk-1", at(22));
+  assert.equal(tomorrow.tasks.find((task) => task.id === "Walk-1").status, "removed");
+  assert.equal(today.tasks.find((task) => task.id === "Walk-1").status, "pending");
+});
+
 test("XP is split equally and leftover points are assigned without exceeding 100", () => {
   const state = core.makeFreshState(IST);
   for (let index = 0; index < 5; index += 1) add(state, `Habit ${index}`, index);
@@ -34,8 +56,9 @@ test("XP is split equally and leftover points are assigned without exceeding 100
   assert.deepEqual(core.allocateRemainingXp(record).map((task) => task.xpAllocation), [20, 20, 20, 20, 20]);
   core.awardTask(state, record.date, record.tasks[0].id);
   core.awardTask(state, record.date, record.tasks[1].id);
-  add(state, "Added", 5, IST + 10 * 60 * 60 * 1000);
-  assert.deepEqual(core.allocateRemainingXp(record).map((task) => task.xpAllocation), [12, 12, 12, 12]);
+  add(state, "Added A", 5, IST + 10 * 60 * 60 * 1000);
+  add(state, "Added B", 6, IST + 10 * 60 * 60 * 1000);
+  assert.deepEqual(core.allocateRemainingXp(record).map((task) => task.xpAllocation), [12, 12, 12, 12, 12]);
   assert.equal(record.earnedXP, 40);
   assert.equal(state.lifetimeXP, 40);
 

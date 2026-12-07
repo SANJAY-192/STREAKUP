@@ -20,6 +20,8 @@
       </div>
     </header>
 
+    <aside class="warning-banner" id="warning-banner" role="status" hidden></aside>
+
     <main class="app-shell">
       <section class="view active-view" id="home-view" aria-labelledby="home-title">
         <div class="home-heading">
@@ -40,6 +42,7 @@
           <div class="empty-state" id="empty-state"><span>✦</span><h3>Start with one promise to yourself.</h3><p>Your activities repeat each day until you pause or delete them.</p><button class="button button-primary" type="button" data-open-activity>Add your first activity</button></div>
           <div class="locked-note" id="locked-note" hidden>🔒 Today’s checklist is locked. Your history is saved; changes apply from tomorrow.</div>
           <div class="paused-summary" id="paused-summary" hidden><span>Paused activities</span><button class="text-button" id="show-paused" type="button">View &amp; resume <b id="paused-count">0</b></button></div>
+          <section class="paused-section" id="paused-section" hidden aria-label="Paused activities"><ul class="paused-list" id="paused-list"></ul></section>
           <button class="text-button achievements-shortcut" type="button" data-view="achievements">✦ View achievements <span>→</span></button>
         </section>
         <div class="home-rank-card" id="home-rank-card"></div>
