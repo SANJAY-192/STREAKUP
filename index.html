@@ -3,115 +3,106 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#f6f7fb">
-    <meta name="description" content="A cheerful, private habit tracker that works offline.">
-    <title>StreakUp — tiny steps, big momentum</title>
+    <meta name="theme-color" content="#10111b">
+    <meta name="description" content="A private, offline-first daily discipline and achievement tracker.">
+    <title>StreakUp — own your day</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="./" aria-label="StreakUp home">
-        <span class="brand-mark" aria-hidden="true">✦</span>
-        <span>streak<span class="brand-up">up</span></span>
-      </a>
-      <button class="icon-button install-button" id="install-button" type="button" hidden aria-label="Install StreakUp">⇩</button>
+      <a class="brand" href="./" aria-label="StreakUp home"><span class="brand-mark">✦</span><span>STREAK<span class="brand-up">UP</span></span></a>
+      <div class="top-actions">
+        <span class="ist-badge"><i></i> IST · <span id="clock-time">--:--</span></span>
+        <button class="icon-button install-button" id="install-button" type="button" hidden aria-label="Install StreakUp">⇩</button>
+        <button class="icon-button gear-button" id="open-settings" type="button" aria-label="Settings">⚙</button>
+      </div>
     </header>
 
     <main class="app-shell">
-      <section class="welcome-row">
-        <div>
-          <p class="eyebrow" id="today-label">YOUR DAILY RESET</p>
-          <h1>Small steps.<br><span class="text-gradient">Strong streaks.</span></h1>
-          <p class="welcome-copy">Show up for yourself, one little win at a time.</p>
+      <section class="view active-view" id="home-view" aria-labelledby="home-title">
+        <div class="home-heading">
+          <div><p class="eyebrow" id="home-date">YOUR DAY · IST</p><h1 id="home-title">Own your day.</h1></div>
+          <div class="rank-pill" id="current-rank"><span>🌱</span><b>Unranked</b></div>
         </div>
-        <div class="mascot" aria-hidden="true"><span>🌱</span><i>✦</i></div>
+        <article class="motivation-card"><span class="motivation-spark">✦</span><p class="eyebrow">TODAY’S THOUGHT</p><p id="motivation-message">A little discipline today is a gift to tomorrow-you.</p></article>
+
+        <section class="streak-summary" aria-label="Streak and XP">
+          <article class="streak-tile"><div class="tile-icon">🔥</div><div><strong id="current-streak">0</strong><span>current streak</span></div><div class="tile-divider"></div><div><strong id="best-streak">0</strong><span>best streak</span></div></article>
+          <article class="xp-tile"><div class="xp-top"><span class="tile-icon">⚡</span><span class="eyebrow">TODAY’S XP</span><strong><span id="today-xp">0</span><small> / 100</small></strong></div><div class="xp-track" role="progressbar" aria-label="Today's XP" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="xp-progress"><span id="xp-fill"></span></div><p><b id="lifetime-xp">0</b> lifetime XP</p></article>
+        </section>
+
+        <section class="checklist-panel" aria-labelledby="checklist-title">
+          <div class="checklist-heading"><div><p class="eyebrow" id="routine-date">TODAY’S CHECKLIST</p><h2 id="checklist-title">Show up for you.</h2><p id="deadline-copy" class="deadline-copy">Checklist locks at <strong>9:30 PM IST</strong></p></div><button class="button button-primary add-button" id="add-activity" type="button"><span>＋</span> Add activity</button></div>
+          <div class="day-progress"><div class="progress-label"><span id="progress-copy">Start with one small win.</span><b id="progress-count">0 / 0</b></div><div class="progress-track"><span id="day-progress-fill"></span></div></div>
+          <div class="activity-list" id="activity-list"></div>
+          <div class="empty-state" id="empty-state"><span>✦</span><h3>Start with one promise to yourself.</h3><p>Your activities repeat each day until you pause or delete them.</p><button class="button button-primary" type="button" data-open-activity>Add your first activity</button></div>
+          <div class="locked-note" id="locked-note" hidden>🔒 Today’s checklist is locked. Your history is saved; changes apply from tomorrow.</div>
+          <div class="paused-summary" id="paused-summary" hidden><span>Paused activities</span><button class="text-button" id="show-paused" type="button">View &amp; resume <b id="paused-count">0</b></button></div>
+          <button class="text-button achievements-shortcut" type="button" data-view="achievements">✦ View achievements <span>→</span></button>
+        </section>
+        <div class="home-rank-card" id="home-rank-card"></div>
       </section>
 
-      <section class="stats-grid" aria-label="Your progress">
-        <article class="stat-card streak-card">
-          <span class="stat-icon">🔥</span>
-          <div><strong id="current-streak">0</strong><span>day streak</span></div>
-          <small>BEST <b id="best-streak">0</b></small>
-        </article>
-        <article class="stat-card xp-card">
-          <span class="stat-icon">⚡</span>
-          <div><strong id="total-xp">0</strong><span>total XP</span></div>
-          <small>LEVEL <b id="level-number">1</b></small>
-        </article>
+      <section class="view" id="calendar-view" aria-labelledby="calendar-title" hidden>
+        <div class="page-heading"><p class="eyebrow">EVERY DAY TELLS A STORY</p><h1 id="calendar-title">Your history.</h1><p>Consistency is built one day at a time.</p></div>
+        <section class="panel calendar-panel">
+          <div class="calendar-header"><h2 id="calendar-month">Month</h2><div class="month-nav"><button class="icon-button" id="previous-month" type="button" aria-label="Previous month">‹</button><button class="icon-button" id="next-month" type="button" aria-label="Next month">›</button></div></div>
+          <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="Daily completion history"></div>
+          <div class="calendar-legend"><span><i class="legend-dot done-dot"></i>All complete</span><span><i class="legend-dot missed-dot"></i>Missed deadline</span><span><i class="legend-dot"></i>No activity data</span></div>
+        </section>
+        <section class="panel history-panel" id="history-panel"><div class="history-empty">Choose a day to see its checklist and XP.</div></section>
       </section>
 
-      <section class="panel today-panel" aria-labelledby="routine-title">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow" id="routine-date">TODAY</p>
-            <h2 id="routine-title">Your daily routine</h2>
-          </div>
-          <button class="button button-primary button-small" id="add-activity" type="button"><span>＋</span> Add habit</button>
-        </div>
-        <div class="day-progress">
-          <div class="progress-label"><span id="progress-copy">Let’s get started!</span><b id="progress-count">0 / 0</b></div>
-          <div class="progress-track" role="progressbar" aria-label="Today's completed habits" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="day-progressbar"><span id="day-progress-fill"></span></div>
-        </div>
-        <div class="activity-list" id="activity-list"></div>
-        <div class="empty-state" id="empty-state">
-          <span class="empty-illustration" aria-hidden="true">☀️</span>
-          <h3>Your next chapter starts here</h3>
-          <p>Add a tiny daily habit and give yourself a reason to celebrate.</p>
-          <button class="button button-primary" type="button" data-open-activity>Create my first habit</button>
-        </div>
+      <section class="view" id="achievements-view" aria-labelledby="achievements-title" hidden>
+        <div class="page-heading"><p class="eyebrow">PROOF OF YOUR PROGRESS</p><h1 id="achievements-title">Achievements.</h1><p id="achievement-progress-copy">Every milestone starts with a first step.</p></div>
+        <section class="achievement-grid" id="achievement-list"></section>
+        <section class="panel rank-achievement-panel"><div class="panel-title"><div><p class="eyebrow">YOUR JOURNEY</p><h2>Ranks unlocked</h2></div><strong id="rank-count">0 / 20</strong></div><div class="rank-badges" id="rank-badges"></div></section>
       </section>
 
-      <section class="panel calendar-panel" aria-labelledby="calendar-title">
-        <div class="section-heading">
-          <div><p class="eyebrow">CONSISTENCY, NOT PERFECTION</p><h2 id="calendar-title">Your progress</h2></div>
-          <div class="month-nav"><button class="icon-button" id="previous-month" type="button" aria-label="Previous month">‹</button><span id="calendar-month"></span><button class="icon-button" id="next-month" type="button" aria-label="Next month">›</button></div>
-        </div>
-        <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="Monthly habit progress"></div>
-        <div class="calendar-legend"><span><i class="legend-dot done-dot"></i>All done</span><span><i class="legend-dot some-dot"></i>In progress</span><span><i class="legend-dot"></i>Rest of the days</span></div>
+      <section class="view" id="profile-view" aria-labelledby="profile-title" hidden>
+        <div class="page-heading"><p class="eyebrow">YOUR PERSONAL BESTS</p><h1 id="profile-title">The work is yours.</h1><p>Your data stays on this device.</p></div>
+        <section class="profile-hero"><div class="profile-avatar" id="profile-rank-icon">🌱</div><p class="eyebrow">CURRENT RANK</p><h2 id="profile-rank-name">Unranked</h2><p id="profile-rank-caption">Your next milestone is waiting.</p><div class="rank-progress-track"><span id="rank-xp-fill"></span></div><p class="rank-progress-copy" id="rank-progress-copy"></p></section>
+        <section class="profile-stats"><article><span>⚡</span><strong id="profile-lifetime-xp">0</strong><small>lifetime XP</small></article><article><span>🔥</span><strong id="profile-current-streak">0</strong><small>current streak</small></article><article><span>🏆</span><strong id="profile-best-streak">0</strong><small>best streak</small></article><article><span>✓</span><strong id="completed-activities">0</strong><small>activities done</small></article></section>
+        <section class="panel next-rank-panel" id="next-rank-panel"></section>
+        <section class="panel unlocked-panel"><div class="panel-title"><div><p class="eyebrow">MILESTONES KEPT</p><h2>Unlocked ranks</h2></div><button class="text-button" type="button" data-view="achievements">All achievements →</button></div><div id="profile-rank-list" class="profile-rank-list"></div></section>
       </section>
-
-      <section class="bottom-grid">
-        <article class="panel achievements-panel">
-          <div class="section-heading"><div><p class="eyebrow">LITTLE WINS ADD UP</p><h2>Achievements</h2></div><span class="trophy-icon">🏆</span></div>
-          <div class="achievement-list" id="achievement-list"></div>
-        </article>
-        <article class="panel reminder-panel">
-          <div class="section-heading"><div><p class="eyebrow">A GENTLE NUDGE</p><h2>Daily reminder</h2></div><span class="reminder-icon">🔔</span></div>
-          <p class="reminder-note">Reminders are best-effort. Your browser may not notify you while StreakUp is closed.</p>
-          <form id="reminder-form" class="reminder-form">
-            <label class="switch-row" for="reminder-enabled"><span>Enable reminder</span><input id="reminder-enabled" type="checkbox"><i class="switch" aria-hidden="true"></i></label>
-            <label class="time-label" for="reminder-time">Reminder time</label>
-            <div class="reminder-controls"><input id="reminder-time" type="time" value="20:00"><button class="button button-dark button-small" type="submit">Save</button></div>
-          </form>
-        </article>
-      </section>
-
-      <section class="backup-row" aria-label="Backup and restore">
-        <div><strong>Your data stays yours.</strong><span>Saved on this device only.</span></div>
-        <div class="backup-actions"><button class="text-button" id="export-data" type="button">Export backup</button><button class="text-button" id="import-data" type="button">Restore backup</button><input id="import-file" type="file" accept="application/json,.json" hidden></div>
-      </section>
-      <p class="privacy-note">No accounts, no tracking, no cloud sync. Export a backup if you switch devices.</p>
     </main>
 
-    <dialog id="activity-dialog" class="activity-dialog">
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-item active" type="button" data-view="home" aria-current="page"><span>⌂</span><small>Home</small></button>
+      <button class="nav-item" type="button" data-view="calendar"><span>▦</span><small>Calendar</small></button>
+      <button class="nav-item" type="button" data-view="achievements"><span>✧</span><small>Wins</small></button>
+      <button class="nav-item" type="button" data-view="profile"><span>◉</span><small>Profile</small></button>
+    </nav>
+
+    <dialog id="activity-dialog" class="modal">
       <form id="activity-form" method="dialog">
-        <div class="dialog-heading"><div><p class="eyebrow" id="dialog-eyebrow">MAKE IT YOURS</p><h2 id="dialog-title">New daily habit</h2></div><button class="icon-button close-dialog" type="button" aria-label="Close">×</button></div>
+        <div class="dialog-heading"><div><p class="eyebrow" id="dialog-eyebrow">MAKE IT YOURS</p><h2 id="dialog-title">New activity</h2></div><button class="icon-button close-dialog" type="button" aria-label="Close">×</button></div>
         <input id="activity-id" type="hidden">
-        <label for="activity-name">Habit name</label>
-        <input id="activity-name" name="name" type="text" maxlength="48" placeholder="e.g. Read a few pages" required autocomplete="off">
-        <div class="form-pair">
-          <div><label for="activity-duration">Minutes</label><input id="activity-duration" name="duration" type="number" min="1" max="1440" value="10" required></div>
-          <div><label for="activity-emoji">Emoji</label><input id="activity-emoji" name="emoji" type="text" maxlength="8" value="✨" required aria-label="Habit emoji"></div>
-        </div>
+        <label for="activity-name">Activity name</label>
+        <input id="activity-name" type="text" maxlength="48" placeholder="e.g. Read 10 pages" required autocomplete="off">
         <p class="form-error" id="form-error" role="alert"></p>
-        <div class="dialog-actions"><button class="button button-quiet" id="delete-activity" type="button" hidden>Delete</button><button class="button button-primary" type="submit">Save habit</button></div>
+        <div class="dialog-actions"><button class="button button-danger" id="delete-activity" type="button" hidden>Delete</button><button class="button button-primary" type="submit">Save activity</button></div>
       </form>
     </dialog>
 
+    <dialog id="settings-dialog" class="modal settings-modal">
+      <div class="dialog-heading"><div><p class="eyebrow">YOUR APP, YOUR RULES</p><h2>Settings</h2></div><button class="icon-button close-settings" type="button" aria-label="Close">×</button></div>
+      <section class="settings-section"><p class="eyebrow">REMINDERS</p><label class="switch-row" for="notification-enabled"><span><strong>9:15 PM in-app warning</strong><small>Best effort while the app is open</small></span><input id="notification-enabled" type="checkbox"><i class="switch" aria-hidden="true"></i></label><p class="settings-copy">At 9:15 PM IST, StreakUp shows a heads-up. Browser notifications may be suspended when the app is closed and are never guaranteed.</p><button class="button button-secondary" id="request-notification" type="button">Enable browser notifications</button><p class="permission-state" id="notification-status"></p></section>
+      <section class="settings-section"><p class="eyebrow">9:00 PM EMAIL REMINDER</p><p class="settings-copy"><strong id="email-status">Not configured</strong><br>Email reminders are sent by the optional GitHub Actions backend, not this app. No email address or credential is stored here.</p><a class="text-button" href="README.md#optional-secure-email-reminder" target="_blank" rel="noreferrer">Secure setup instructions →</a></section>
+      <section class="settings-section"><p class="eyebrow">LOCAL BACKUP</p><p class="settings-copy">Your history stays in this browser’s IndexedDB. Export a private JSON backup before changing devices.</p><div class="settings-actions"><button class="button button-secondary" id="export-data" type="button">Export JSON</button><button class="button button-secondary" id="import-data" type="button">Restore JSON</button><input id="import-file" type="file" accept="application/json,.json" hidden></div></section>
+      <section class="settings-section app-info"><p class="eyebrow">ABOUT STREAKUP</p><p class="settings-copy">Private by design. No account, analytics, cloud sync, or app server. Built for your own discipline, one day at a time.</p><p class="privacy-note">Data is stored only on this device. Clearing site data removes it.</p></section>
+    </dialog>
+
+    <dialog id="rank-celebration" class="celebration-modal">
+      <div class="confetti" aria-hidden="true"></div><button class="icon-button celebration-close" type="button" aria-label="Close celebration">×</button>
+      <p class="eyebrow">A NEW CHAPTER BEGINS</p><div class="celebration-icon" id="celebration-icon">🌱</div><h2 id="celebration-rank">Beginner</h2><p class="celebration-copy" id="celebration-copy">You earned your place.</p><div class="celebration-milestones" id="celebration-milestones"></div><p class="celebration-message">You didn’t wait for motivation. You built momentum. Keep going.</p><button class="button button-primary" id="celebration-done" type="button">Keep the momentum</button>
+    </dialog>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <footer><span>Made for your own kind of progress.</span><span>✦</span></footer>
+    <script src="core.js" defer></script>
     <script src="script.js" defer></script>
   </body>
 </html>
