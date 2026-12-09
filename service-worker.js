@@ -1,12 +1,12 @@
 "use strict";
 
-const CACHE_NAME = "streakup-shell-v4";
+const CACHE_NAME = "streakup-shell-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./style.css?v=3",
-  "./core.js?v=3",
-  "./script.js?v=3",
+  "./style.css?v=4",
+  "./core.js?v=5",
+  "./script.js?v=5",
   "./manifest.json",
   "./icon.svg"
 ];

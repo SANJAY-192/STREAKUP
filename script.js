@@ -75,12 +75,14 @@
     settingsButton: $("#open-settings"),
     settingsDialog: $("#settings-dialog"),
     reminderToggle: $("#notification-enabled"),
+    reminderTime: $("#reminder-time"),
+    soundToggle: $("#sound-enabled"),
     notificationPermission: $("#notification-status"),
     notificationButton: $("#request-notification"),
+    emailStatus: $("#email-status"),
     exportButton: $("#export-data"),
     importButton: $("#import-data"),
     backupInput: $("#import-file"),
-    emailStatus: $("#email-status"),
     toast: $("#toast"),
     rankDialog: $("#rank-celebration"),
     rankClose: $("#celebration-done"),
@@ -105,13 +107,15 @@
   let calendarMonth;
   let toastTimer;
   let deadlineTimer;
+  let reminderTimer;
   let reconcileTimer;
+  let audioContext;
   let rankQueue = [];
   let rankDialogOpen = false;
 
   const nowMs = () => Date.now();
   const todayKey = () => Core.dateKeyAt(nowMs());
-  const editableDate = () => Core.dateKeyAt(nowMs() + (Core.isPastDeadline(nowMs()) ? 86400000 : 0));
+  const editableDate = () => Core.editableDate(nowMs());
   const asDate = (key) => new Date(`${key}T12:00:00+05:30`);
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -370,7 +374,7 @@
     elements.xpFill.style.width = `${currentDayXp}%`;
     elements.deadline.innerHTML = locked
       ? "Today’s checklist is locked. New activity changes start tomorrow."
-      : "Checklist locks at <strong>9:30 PM IST</strong>";
+      : "Checklist locks at <strong>9:30 PM IST</strong>.";
     elements.addButton.disabled = false;
     elements.lockedNote.hidden = !locked;
     elements.empty.hidden = tasks.length > 0;
@@ -506,12 +510,78 @@
   function setReminderStatus() {
     const minutes = Core.minutesOfIstDay(nowMs());
     const record = todayRecord();
+    const [hour, minute] = (state.settings.reminderTime || "21:00").split(":").map(Number);
+    const reminderAt = hour * 60 + minute;
+    const minutesSinceReminder = (minutes - reminderAt + 1440) % 1440;
     const shouldWarn = state.settings.reminderEnabled === true &&
-      minutes >= 21 * 60 + 15 && minutes < 21 * 60 + 30 && !record?.locked;
+      minutesSinceReminder < 15 && !record?.locked;
     elements.warningBanner.hidden = !shouldWarn;
+    elements.warningBanner.textContent = shouldWarn
+      ? `Your daily reminder is set for ${formatReminderTime(state.settings.reminderTime || "21:00")} IST. Complete the checklist before it locks at 9:30 PM.`
+      : "";
     elements.reminderToggle.checked = state.settings.reminderEnabled === true;
+    elements.reminderTime.value = state.settings.reminderTime || "21:00";
+    elements.soundToggle.checked = state.settings.soundEnabled === true;
     elements.notificationPermission.textContent = `Browser notification permission: ${("Notification" in window) ? Notification.permission : "not supported"}`;
-    elements.emailStatus.textContent = "Requires optional secure GitHub Actions setup and a successful test; this app cannot verify delivery.";
+    elements.emailStatus.textContent = "Optional scheduled email reminders require the GitHub Actions setup and secrets described in the README. This app cannot verify delivery.";
+  }
+
+  function getAudioContext() {
+    if (!("AudioContext" in window)) return null;
+    try {
+      audioContext ||= new window.AudioContext();
+      if (audioContext.state === "suspended") {
+        audioContext.resume().catch((error) => {
+          console.warn("StreakUp sound could not be enabled:", error);
+        });
+      }
+      return audioContext;
+    } catch (error) {
+      console.warn("StreakUp sound is unavailable:", error);
+      return null;
+    }
+  }
+
+  function playSound(effect) {
+    if (state.settings.soundEnabled !== true) return;
+    const context = getAudioContext();
+    if (!context) return;
+    try {
+      const notes = effect === "rank" ? [523.25, 659.25, 783.99] : [659.25, 880];
+      const start = context.currentTime;
+      notes.forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const noteStart = start + index * 0.09;
+        const noteEnd = noteStart + (effect === "rank" ? 0.2 : 0.11);
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency, noteStart);
+        gain.gain.setValueAtTime(0.0001, noteStart);
+        gain.gain.exponentialRampToValueAtTime(0.075, noteStart + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.addEventListener("ended", () => {
+          oscillator.disconnect();
+          gain.disconnect();
+        }, { once: true });
+        oscillator.start(noteStart);
+        oscillator.stop(noteEnd);
+      });
+    } catch (error) {
+      console.warn("StreakUp sound could not be played:", error);
+    }
+  }
+
+  function formatReminderTime(value = "21:00") {
+    const [hour, minute] = value.split(":").map(Number);
+    const suffix = hour < 12 ? "AM" : "PM";
+    return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${suffix}`;
+  }
+
+  function reminderTimeInMinutes() {
+    const [hour, minute] = (state.settings.reminderTime || "21:00").split(":").map(Number);
+    return hour * 60 + minute;
   }
 
   function openActivityDialog(activity = null) {
@@ -552,11 +622,15 @@
     const record = todayRecord();
     if (action === "complete") {
       if (target.checked) {
+        if (state.settings.soundEnabled) getAudioContext();
         await mutate((nextState) => {
           const award = Core.awardTask(nextState, todayKey(), id);
           return award;
         }).then((result) => {
-          if (result?.awarded) toast(`Activity complete · +${result.awarded} XP`);
+          if (result?.awarded) {
+            playSound("complete");
+            toast(`Activity complete · +${result.awarded} XP`);
+          }
         });
       } else {
         target.checked = true;
@@ -598,6 +672,7 @@
     if (rankDialogOpen || !rankQueue.length) return;
     const rank = rankQueue.shift();
     rankDialogOpen = true;
+    playSound("rank");
     $("#celebration-icon").textContent = rank.icon;
     $("#celebration-rank").textContent = rank.name;
     $("#celebration-copy").textContent = "You earned your place through consistent effort.";
@@ -614,7 +689,7 @@
   function setupReminderTimers() {
     window.clearTimeout(deadlineTimer);
     window.clearInterval(reconcileTimer);
-    const delay = Math.max(1000, Core.timeUntil(nowMs(), 21 * 60 + 30));
+    const delay = Math.max(1000, Core.timeUntil(nowMs(), Core.DEADLINE_MINUTES));
     deadlineTimer = window.setTimeout(() => {
       runAction(() => reloadState()).then(() => setupReminderTimers());
     }, delay);
@@ -640,14 +715,15 @@
   }
 
   function scheduleWarningNotification() {
-    const millis = Core.timeUntil(nowMs(), 21 * 60 + 15);
-    window.setTimeout(() => {
+    window.clearTimeout(reminderTimer);
+    const millis = Core.timeUntil(nowMs(), reminderTimeInMinutes());
+    reminderTimer = window.setTimeout(() => {
       const record = todayRecord();
       const currentMinutes = Core.minutesOfIstDay(nowMs());
       if (state.settings.reminderEnabled && state.settings.browserNotificationsEnabled && !record?.locked &&
-          currentMinutes >= 21 * 60 + 15 && currentMinutes < 21 * 60 + 30 &&
+          (currentMinutes - reminderTimeInMinutes() + 1440) % 1440 < 15 &&
           "Notification" in window && Notification.permission === "granted") {
-        new Notification("StreakUp · 15 minutes left", {
+        new Notification("StreakUp · daily reminder", {
           body: "Finish your checklist before the 9:30 PM IST deadline.",
           tag: `streakup-warning-${todayKey()}`
         });
@@ -704,9 +780,15 @@
       !Number.isSafeInteger(record.earnedXP) || record.earnedXP < 0 || record.earnedXP > 100 ||
           typeof record.locked !== "boolean" ||
           record.tasks.some((task) => !task || typeof task.id !== "string" ||
-            typeof task.name !== "string" || !["pending", "complete", "paused", "removed"].includes(task.status))) {
+            typeof task.name !== "string" ||
+            !["pending", "complete", "paused", "removed"].includes(task.status))) {
         throw new Error("The backup contains an invalid daily history record.");
       }
+    }
+    data.settings = data.settings && typeof data.settings === "object" ? data.settings : {};
+    if (data.settings.reminderTime !== undefined &&
+        (!/^([01]\d|2[0-3]):[0-5]\d$/.test(data.settings.reminderTime) || data.settings.reminderTime > "21:15")) {
+      throw new Error("The backup contains an invalid reminder time.");
     }
     return data;
   }
@@ -785,6 +867,25 @@
     elements.reminderToggle.addEventListener("change", () => runAction(() => mutate((nextState) => {
       nextState.settings.reminderEnabled = elements.reminderToggle.checked;
     })));
+    elements.soundToggle.addEventListener("change", () => {
+      if (elements.soundToggle.checked) getAudioContext();
+      runAction(() => mutate((nextState) => {
+        nextState.settings.soundEnabled = elements.soundToggle.checked;
+      }));
+    });
+    elements.reminderTime.addEventListener("change", () => {
+      const value = elements.reminderTime.value;
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value) || value > "21:15") {
+        toast("Choose a reminder time at or before 9:15 PM IST.", "error");
+        elements.reminderTime.value = state.settings.reminderTime || "21:00";
+        return;
+      }
+      runAction(async () => {
+        await mutate((nextState) => { nextState.settings.reminderTime = value; });
+        setupReminderTimers();
+        toast("Daily reminder time updated.");
+      });
+    });
     elements.notificationButton.addEventListener("click", () => runAction(() => requestNotificationPermission()));
     $("#show-paused").addEventListener("click", () => {
       elements.pausedSection.hidden = !elements.pausedSection.hidden;

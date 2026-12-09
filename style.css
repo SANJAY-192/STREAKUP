@@ -204,6 +204,8 @@ h1, h2, h3, p { margin-top: 0; }
 .settings-section > .eyebrow { margin-bottom: 8px; color: var(--purple); }
 .settings-copy { margin-bottom: 11px; color: var(--muted); font-size: 10px; line-height: 1.6; }
 .settings-copy strong { color: var(--gold); }
+.reminder-time-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; font-size: 11px; }
+.reminder-time-row input { padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: #13151f; color: var(--ink); }
 .settings-section .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
 .switch-row > span { display: grid; gap: 4px; }
 .switch-row strong { font-size: 11px; }

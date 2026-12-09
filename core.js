@@ -6,6 +6,11 @@
   const DAILY_XP_LIMIT = 100;
   const DEADLINE_MINUTES = 21 * 60 + 30;
 
+  function isValidReminderTime(value) {
+    return typeof value === "string" &&
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(value) && value <= "21:15";
+  }
+
   const RANKS = [
     ["Beginner", 100, 1, "🌱"], ["Novice", 250, 2, "🪵"], ["Rookie", 450, 3, "🥉"],
     ["Amateur", 700, 5, "🎯"], ["Skilled", 1000, 7, "🛡️"], ["Pro", 1400, 10, "⚔️"],
@@ -31,7 +36,11 @@
   ].map(([id, name, description, icon, unlocked]) => ({ id, name, description, icon, unlocked }));
 
   function dateKeyAt(timestamp = Date.now()) {
-    return new Date(timestamp + IST_OFFSET_MINUTES * 60 * 1000).toISOString().slice(0, 10);
+    return new Date(civilDateKeyTimestamp(timestamp)).toISOString().slice(0, 10);
+  }
+
+  function civilDateKeyTimestamp(timestamp) {
+    return timestamp + IST_OFFSET_MINUTES * 60 * 1000;
   }
 
   function dateKeyToUtc(key) {
@@ -58,7 +67,7 @@
   }
 
   function timeUntil(timestamp, targetMinutes) {
-    const today = dateKeyAt(timestamp);
+    const today = new Date(civilDateKeyTimestamp(timestamp)).toISOString().slice(0, 10);
     const startUtc = dateKeyToUtc(today) - IST_OFFSET_MINUTES * 60 * 1000;
     let target = startUtc + targetMinutes * 60 * 1000;
     if (target <= timestamp) target += DAY_MS;
@@ -193,6 +202,8 @@
   }
 
   function reconcile(state, timestamp = Date.now()) {
+    state.settings ||= {};
+    if (!isValidReminderTime(state.settings.reminderTime)) state.settings.reminderTime = "21:00";
     const today = dateKeyAt(timestamp);
     const throughDate = isPastDeadline(timestamp) ? today : addDays(today, -1);
     let cursor = state.lastEvaluatedDate || addDays(throughDate, -1);
@@ -259,16 +270,14 @@
   function updateActivity(state, id, updates, timestamp = Date.now()) {
     const activity = state.activities.find((item) => item.id === id);
     if (!activity || activity.events.at(-1)?.status === "deleted") throw new Error("Activity not found.");
-    if (typeof updates.name === "string") {
-      activity.name = updates.name;
-      const effectiveDate = effectiveDateForMutation(timestamp);
-      const current = state.days[dateKeyAt(timestamp)];
-      const task = current?.tasks.find((item) => item.id === id);
-      if (task && !current.locked && effectiveDate === current.date) task.name = updates.name;
-      const scheduled = state.days[effectiveDate];
-      const scheduledTask = scheduled?.tasks.find((item) => item.id === id);
-      if (scheduledTask && !scheduled.locked && effectiveDate !== current?.date) scheduledTask.name = updates.name;
-    }
+    if (typeof updates.name === "string") activity.name = updates.name;
+    const effectiveDate = effectiveDateForMutation(timestamp);
+    const current = state.days[dateKeyAt(timestamp)];
+    const task = current?.tasks.find((item) => item.id === id);
+    if (task && !current.locked && effectiveDate === current.date) task.name = activity.name;
+    const scheduled = state.days[effectiveDate];
+    const scheduledTask = scheduled?.tasks.find((item) => item.id === id);
+    if (scheduledTask && !scheduled.locked && effectiveDate !== current?.date) scheduledTask.name = activity.name;
     return activity;
   }
 
@@ -348,8 +357,10 @@
       achievementsUnlocked: [],
       settings: {
         reminderEnabled: legacy?.settings?.reminderEnabled !== false,
-        reminderTime: "21:15",
-        emailRemindersConfigured: false
+        reminderTime: isValidReminderTime(legacy?.settings?.reminderTime)
+          ? legacy.settings.reminderTime
+          : "21:00",
+        soundEnabled: false
       },
       motivationDate: "",
       motivation: ""
@@ -425,8 +436,8 @@
       achievementsUnlocked: [],
       settings: {
         reminderEnabled: true,
-        reminderTime: "21:15",
-        emailRemindersConfigured: false
+        reminderTime: "21:00",
+        soundEnabled: false
       },
       motivationDate: "",
       motivation: ""

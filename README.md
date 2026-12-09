@@ -30,17 +30,17 @@ There is no build step. Relative URLs support GitHub Pages project sites. Indexe
 ## Daily checklist, deadline, and XP
 
 - Add an activity by name. It repeats daily until paused or deleted; use the arrow controls to change its order.
-- A new StreakUp day starts at **12:00 AM Indian Standard Time (IST)**. At **9:30 PM IST**, the app locks that day's snapshot: completing every active assigned activity adds one to the streak; leaving any incomplete resets it to zero. There are no grace days or freezes.
-- If the app is closed or the phone is off at the deadline, the next launch reconciles every elapsed IST deadline from saved dates. This recovery is based on stored timestamps and is not dependent on a running browser timer.
+- A new activity day starts at **12:00 AM Indian Standard Time (IST)**. At **9:30 PM IST**, the app locks that day's snapshot: completing every active assigned activity adds one to the streak; leaving any incomplete resets it.
+- If the app is closed or the phone is off at the deadline, the next launch reconciles every elapsed IST deadline from saved dates. This recovery is based on saved dates and does not depend on a running browser timer.
 - Activity edits, pauses, deletions, and additions made after 9:30 PM apply from the next day's checklist. Paused activities are omitted from the active checklist and earn no XP. Past daily snapshots remain locked.
 - A day has at most **100 XP**. XP is divided into integer shares among pending activities; completing one earns its current share, then remaining unearned XP is redistributed among the remaining activities. Previously earned XP and lifetime XP are never taken back.
 - Ranks require both the listed lifetime-XP and best-streak milestones. Once a rank unlocks, it stays unlocked. Achievements, daily XP, streak results, and activity snapshots are shown in the Calendar, Wins, and Profile sections.
+- Optional celebration sounds play a soft chime when an activity is completed and a short flourish when a rank is unlocked. They are off by default, can be enabled in Settings, and are synthesized locally without downloaded audio.
 
 ## Reminders: what works and what does not
 
-- The **9:15 PM IST in-app warning** is enabled by default and appears while StreakUp is open. The optional browser notification asks for permission only after you press **Enable browser notifications**.
+- Choose a daily reminder time in **Settings** (9:00 PM IST by default, up to 9:15 PM so there is time before the 9:30 PM deadline). The in-app warning is enabled by default; browser notifications ask for permission only after you press **Enable browser notifications**.
 - Browsers can suspend timers and notifications when the app is closed, the device is asleep, or power is unavailable. Neither the warning nor a normal browser notification is a reliable closed-app alarm.
-- The optional **9:00 PM IST email** uses a GitHub Actions scheduled workflow and Resend. It is not enabled just by deploying this static site. Configure the secrets, put the workflow on the repository's default branch, and manually test a real delivery before relying on it. The app cannot verify whether email delivery has been configured.
 
 ### Optional secure email reminder
 

@@ -8,7 +8,7 @@
     <title>StreakUp — own your day</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
   </head>
   <body>
     <header class="topbar">
@@ -93,8 +93,9 @@
 
     <dialog id="settings-dialog" class="modal settings-modal">
       <div class="dialog-heading"><div><p class="eyebrow">YOUR APP, YOUR RULES</p><h2>Settings</h2></div><button class="icon-button close-settings" type="button" aria-label="Close">×</button></div>
-      <section class="settings-section"><p class="eyebrow">REMINDERS</p><label class="switch-row" for="notification-enabled"><span><strong>9:15 PM in-app warning</strong><small>Best effort while the app is open</small></span><input id="notification-enabled" type="checkbox"><i class="switch" aria-hidden="true"></i></label><p class="settings-copy">At 9:15 PM IST, StreakUp shows a heads-up. Browser notifications may be suspended when the app is closed and are never guaranteed.</p><button class="button button-secondary" id="request-notification" type="button">Enable browser notifications</button><p class="permission-state" id="notification-status"></p></section>
-      <section class="settings-section"><p class="eyebrow">9:00 PM EMAIL REMINDER</p><p class="settings-copy"><strong id="email-status">Not configured</strong><br>Email reminders are sent by the optional GitHub Actions backend, not this app. No email address or credential is stored here.</p><a class="text-button" href="https://github.com/SANJAY-192/STREAKUP#optional-secure-email-reminder" target="_blank" rel="noreferrer">Secure setup instructions →</a></section>
+      <section class="settings-section"><p class="eyebrow">DAILY REMINDER</p><label class="reminder-time-row" for="reminder-time"><strong>Reminder time (IST)</strong><input id="reminder-time" type="time" min="00:00" max="21:15" value="21:00" required></label><label class="switch-row" for="notification-enabled"><span><strong>In-app warning</strong><small>Best effort while the app is open</small></span><input id="notification-enabled" type="checkbox"><i class="switch" aria-hidden="true"></i></label><p class="settings-copy">StreakUp shows a reminder at your selected time. Your checklist locks at 9:30 PM IST. Browser notifications may be suspended when the app is closed and are never guaranteed.</p><button class="button button-secondary" id="request-notification" type="button">Enable browser notifications</button><p class="permission-state" id="notification-status"></p></section>
+      <section class="settings-section"><p class="eyebrow">SOUND EFFECTS</p><label class="switch-row" for="sound-enabled"><span><strong>Celebration sounds</strong><small>Soft chime for completed activities and rank-ups</small></span><input id="sound-enabled" type="checkbox"><i class="switch" aria-hidden="true"></i></label><p class="settings-copy">Sounds are off by default. StreakUp generates these tones on-device; no audio files or network requests are used.</p></section>
+      <section class="settings-section"><p class="eyebrow">OPTIONAL EMAIL REMINDER</p><p class="settings-copy"><strong id="email-status">Not configured</strong><br>The scheduled reminder runs through GitHub Actions and does not access your checklist or local progress. <a class="text-button" href="https://github.com/SANJAY-192/STREAKUP#optional-secure-email-reminder" target="_blank" rel="noreferrer">Open the email reminder setup instructions →</a></p></section>
       <section class="settings-section"><p class="eyebrow">LOCAL BACKUP</p><p class="settings-copy">Your history stays in this browser’s IndexedDB. Export a private JSON backup before changing devices.</p><div class="settings-actions"><button class="button button-secondary" id="export-data" type="button">Export JSON</button><button class="button button-secondary" id="import-data" type="button">Restore JSON</button><input id="import-file" type="file" accept="application/json,.json" hidden></div></section>
       <section class="settings-section app-info"><p class="eyebrow">ABOUT STREAKUP</p><p class="settings-copy">Private by design. No account, analytics, cloud sync, or app server. Built for your own discipline, one day at a time.</p><p class="privacy-note">Data is stored only on this device. Clearing site data removes it.</p></section>
     </dialog>
@@ -105,7 +106,7 @@
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-    <script src="core.js?v=3" defer></script>
-    <script src="script.js?v=3" defer></script>
+    <script src="core.js?v=5" defer></script>
+    <script src="script.js?v=5" defer></script>
   </body>
 </html>
