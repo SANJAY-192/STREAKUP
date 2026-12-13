@@ -1,0 +1,43 @@
+name: StreakUp email reminder
+
+on:
+  schedule:
+    - cron: "30 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: streakup-email-reminder
+  cancel-in-progress: false
+
+jobs:
+  send-reminder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send the 9:00 PM IST reminder
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REMINDER_TO: ${{ secrets.REMINDER_TO }}
+          RESEND_FROM: ${{ secrets.RESEND_FROM }}
+        run: |
+          set -euo pipefail
+          : "${RESEND_API_KEY:?Configure the RESEND_API_KEY repository secret}"
+          : "${REMINDER_TO:?Configure the REMINDER_TO repository secret}"
+          : "${RESEND_FROM:?Configure the RESEND_FROM repository secret}"
+          ist_date="$(TZ=Asia/Kolkata date +%F)"
+          payload="$(jq -n \
+            --arg from "$RESEND_FROM" \
+            --arg to "$REMINDER_TO" \
+            --arg subject "StreakUp · your 9:00 PM check-in" \
+            --arg html "<p>It’s 9:00 PM in India. Take a moment to check in with your daily activities before the 9:30 PM IST deadline.</p><p>This is an automated reminder from your StreakUp setup. Your checklist and progress remain on your device.</p>" \
+            '{from:$from,to:[$to],subject:$subject,html:$html}')"
+          curl --fail-with-body --silent --show-error \
+            --retry 2 --retry-all-errors --retry-delay 2 \
+            --request POST "https://api.resend.com/emails" \
+            --oauth2-bearer "$RESEND_API_KEY" \
+            --header "Idempotency-Key: streakup-email-reminder-${ist_date}" \
+            --header "Content-Type: application/json" \
+            --data-binary "$payload"
